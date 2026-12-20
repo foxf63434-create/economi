@@ -9,6 +9,6 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test test/registry.test.js"
+    "test": "node --test test/*.test.js"
   }
 }

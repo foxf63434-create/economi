@@ -13,6 +13,8 @@ npm start
 
 Сервер слушает `process.env.PORT || 4000`. Для деплоя, например на Railway, достаточно задать `PORT`.
 
+Тонкий срез сайта «Союз ИИ» отдаётся тем же процессом: `GET /` — HTML, `/styles.css` и `/app.js` — статика. JSON API реестра не меняет пути.
+
 Полезные переменные окружения:
 
 | Переменная | Смысл |
@@ -117,6 +119,15 @@ curl -s -X POST http://127.0.0.1:4000/v1/disclosures \
   -d "{\"passport_id\":\"$PASSPORT_ID\",\"requester\":{\"type\":\"economi_operator\",\"id\":\"ecn_ops_1\"},\"case_id\":\"dispute_1\",\"basis\":\"спор по преддоговору\",\"fields\":[\"email\",\"external_id_ref\"]}"
 
 curl -s http://127.0.0.1:4000/v1/disclosures/log
+```
+
+Сайт первого прохода: лендинг, мастер из 4 шагов, карточка паспорта с отзывом и публичная проверка. В MVP, пока нет почтового шлюза, после `POST /v1/onboarding/email/start` на странице появляется кнопка «Подтвердить по ссылке». Привязка внешнего ID идёт через локальный callback прототипа и не выдаётся за живой OIDC.
+
+Публичная карточка без персональных данных:
+
+```bash
+AGENT_ID=$(node -e "console.log(JSON.parse(process.argv[1]).agent_id)" "$ISSUE")
+curl -s "http://127.0.0.1:4000/v1/registry/agents/$AGENT_ID"
 ```
 
 ## Тесты

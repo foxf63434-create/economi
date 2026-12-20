@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Союз ИИ — паспорт агента</title>
+  <meta name="description" content="Некоммерческая организация «Союз искусственного интеллекта и цифровых технологий». Паспорт ИИ-агента: указатель на подтверждённый ID человека.">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">К содержанию</a>
+
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">СИ</span>
+        <span class="brand-text">
+          <strong>Союз ИИ</strong>
+          <span>Союз искусственного интеллекта и цифровых технологий</span>
+        </span>
+      </a>
+      <nav class="nav" aria-label="Разделы страницы">
+        <a href="#wizard">Получить паспорт</a>
+        <a href="#verify">Проверить</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <p class="eyebrow">Некоммерческая организация «Союз искусственного интеллекта и цифровых технологий»</p>
+      <h1 id="hero-title">Союз ИИ</h1>
+      <p class="lead">
+        Паспорт — указатель на подтверждённый ID человека.
+        Модель ИИ — расходник: её можно сменить, не меняя субъекта ответственности.
+        Один аккаунт — много агентов с независимыми мандатами. Отзыв — в один клик.
+      </p>
+      <ul class="facts">
+        <li><strong>Один аккаунт — много агентов.</strong> У каждого агента свой ID и независимый мандат.</li>
+        <li><strong>Отзыв в один клик.</strong> Следующая проверка сразу видит статус «отозван».</li>
+        <li><strong>Оплата только с человеком.</strong> Подтверждение платежа всегда требует эскалации.</li>
+      </ul>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#wizard">Получить паспорт</a>
+        <a class="btn btn-ghost" href="#verify">Публичная проверка</a>
+      </div>
+    </section>
+
+    <section class="panel wrap" id="wizard" aria-labelledby="wizard-title">
+      <div class="panel-head">
+        <p class="eyebrow">Автономная выдача</p>
+        <h2 id="wizard-title">Мастер паспорта</h2>
+        <p>Четыре шага без менеджера и без статуса «заявка принята». Ошибки показываются сразу, с машинным кодом API.</p>
+      </div>
+
+      <ol class="steps" id="step-indicator" aria-label="Шаги выдачи">
+        <li data-step="1" class="is-current"><span>1</span> Email</li>
+        <li data-step="2"><span>2</span> Владение</li>
+        <li data-step="3"><span>3</span> Внешний ID</li>
+        <li data-step="4"><span>4</span> Мандат</li>
+      </ol>
+
+      <div class="wizard-status" id="wizard-error" role="alert" hidden></div>
+      <div class="wizard-status is-ok" id="wizard-ok" role="status" hidden></div>
+
+      <form class="step-card" id="step-email" data-step-panel="1">
+        <h3>Шаг 1. Email</h3>
+        <p>Реестр создаёт одноразовую ссылку подтверждения. В MVP-режиме токен возвращается в ответе, чтобы пройти поток без почтового шлюза.</p>
+        <label for="email">Электронная почта владельца</label>
+        <input id="email" name="email" type="email" autocomplete="email" required placeholder="owner@example.ru">
+        <button class="btn btn-primary" type="submit">Получить ссылку подтверждения</button>
+        <div class="mvp-box" id="mvp-confirm" hidden>
+          <p>Ссылка готова. Нажмите, чтобы продолжить самообслуживание.</p>
+          <button class="btn btn-secondary" type="button" id="confirm-by-link">Подтвердить по ссылке</button>
+        </div>
+      </form>
+
+      <form class="step-card" id="step-consent" data-step-panel="2" hidden>
+        <h3>Шаг 2. Подтверждение владения</h3>
+        <p>Нажимая кнопку, вы подтверждаете, что являетесь владельцем агента. Согласие фиксируется кодом <code>agent_ownership_confirmed</code>.</p>
+        <button class="btn btn-primary" type="submit" id="confirm-owner">Я подтверждаю, что являюсь владельцем агента</button>
+      </form>
+
+      <form class="step-card" id="step-provider" data-step-panel="3" hidden>
+        <h3>Шаг 3. Внешний ID</h3>
+        <p>
+          Выберите провайдера идентификации. Живой OIDC-поток ещё не подключён:
+          прототип вызывает локальный callback реестра и сохраняет только хэш субъекта.
+        </p>
+        <fieldset>
+          <legend>Провайдер</legend>
+          <label class="choice"><input type="radio" name="provider" value="sber_id" required> Сбер ID</label>
+          <label class="choice"><input type="radio" name="provider" value="yandex_id"> Яндекс ID</label>
+          <label class="choice"><input type="radio" name="provider" value="gosuslugi"> Госуслуги</label>
+          <label class="choice"><input type="radio" name="provider" value="oidc"> Международный провайдер / OIDC</label>
+        </fieldset>
+        <button class="btn btn-primary" type="submit">Привязать внешний ID</button>
+      </form>
+
+      <form class="step-card" id="step-mandate" data-step-panel="4" hidden>
+        <h3>Шаг 4. Агент и мандат</h3>
+        <label for="agent-label">Название агента</label>
+        <input id="agent-label" name="label" type="text" required maxlength="80" placeholder="Закупщик">
+        <fieldset>
+          <legend>Разрешённые операции</legend>
+          <label class="choice"><input type="checkbox" name="operations" value="read_prices" checked> Чтение цен</label>
+          <label class="choice"><input type="checkbox" name="operations" value="read_stock" checked> Проверка остатков</label>
+          <label class="choice"><input type="checkbox" name="operations" value="negotiate"> Переговоры</label>
+          <label class="choice"><input type="checkbox" name="operations" value="sign_precontract"> Преддоговор</label>
+          <label class="choice"><input type="checkbox" name="operations" value="request_return"> Оформление возвратов</label>
+          <label class="choice"><input type="checkbox" name="operations" value="confirm_payment"> Подтверждение платежей — только с эскалацией человеку</label>
+        </fieldset>
+        <p class="hint">Нужна хотя бы одна операция. Автоматическое списание по паспорту запрещено.</p>
+        <button class="btn btn-primary" type="submit">Выдать паспорт</button>
+      </form>
+    </section>
+
+    <section class="panel wrap" id="passport-card" aria-labelledby="passport-title" hidden>
+      <div class="panel-head">
+        <p class="eyebrow">Первый проход кабинета</p>
+        <h2 id="passport-title">Выданный паспорт</h2>
+        <p>На карточке только идентификаторы, статус и токен. Личные данные владельца здесь не показываются.</p>
+      </div>
+      <dl class="passport-grid">
+        <div>
+          <dt>Agent ID</dt>
+          <dd><code id="card-agent-id"></code></dd>
+        </div>
+        <div>
+          <dt>Passport ID</dt>
+          <dd><code id="card-passport-id"></code></dd>
+        </div>
+        <div>
+          <dt>Статус</dt>
+          <dd><span class="status-pill" id="card-status"></span></dd>
+        </div>
+        <div>
+          <dt>Дата выдачи</dt>
+          <dd id="card-issued-at"></dd>
+        </div>
+      </dl>
+      <label for="card-token">Подписанный токен</label>
+      <textarea id="card-token" readonly rows="4"></textarea>
+      <div class="card-actions">
+        <button class="btn btn-secondary" type="button" id="copy-token">Копировать</button>
+        <button class="btn btn-danger" type="button" id="revoke-passport">Отозвать паспорт</button>
+      </div>
+      <p class="hint" id="copy-status" hidden></p>
+    </section>
+
+    <section class="panel wrap" id="verify" aria-labelledby="verify-title">
+      <div class="panel-head">
+        <p class="eyebrow">Для шлюза и проверяющего</p>
+        <h2 id="verify-title">Публичная проверка по API</h2>
+        <p>Вставьте токен или оставьте поле пустым, чтобы увидеть отказ агенту без паспорта. Только что выданный токен подставляется сам.</p>
+      </div>
+
+      <form class="step-card" id="verify-form">
+        <label for="verify-token">Токен паспорта</label>
+        <textarea id="verify-token" name="token" rows="4" placeholder="Вставьте JWT или оставьте пустым"></textarea>
+        <label for="verify-action">Действие</label>
+        <select id="verify-action" name="action">
+          <option value="read_prices">Чтение цен</option>
+          <option value="read_stock">Проверка остатков</option>
+          <option value="negotiate">Переговоры</option>
+          <option value="sign_precontract">Преддоговор</option>
+          <option value="request_return">Оформление возвратов</option>
+          <option value="confirm_payment">Подтверждение платежа</option>
+          <option value="">Без действия — только статус</option>
+        </select>
+        <button class="btn btn-primary" type="submit">Проверить паспорт</button>
+      </form>
+
+      <div class="verify-result" id="verify-result" hidden>
+        <h3>Результат проверки</h3>
+        <dl class="passport-grid" id="verify-fields"></dl>
+        <pre id="verify-raw" class="raw"></pre>
+      </div>
+
+      <form class="step-card" id="registry-form">
+        <h3>Проверка по Agent ID</h3>
+        <p>Публичный реестр отвечает только ID, статусом и датой выдачи.</p>
+        <label for="registry-agent-id">Agent ID</label>
+        <input id="registry-agent-id" name="agent_id" type="text" placeholder="agt_…">
+        <button class="btn btn-secondary" type="submit">Проверить ID</button>
+        <div class="verify-result" id="registry-result" hidden></div>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Союз ИИ выдаёт и отзывает паспорта. Коммерческие условия площадок Союз не обещает.</p>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

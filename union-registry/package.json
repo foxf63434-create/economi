@@ -1,0 +1,14 @@
+{
+  "name": "union-registry",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Минимальный реестр цифровых паспортов контура «Союз»",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/registry.test.js"
+  }
+}

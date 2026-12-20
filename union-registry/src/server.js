@@ -1,6 +1,8 @@
 'use strict';
 
+const fs = require('fs');
 const http = require('http');
+const path = require('path');
 const { URL } = require('url');
 const { createStore } = require('./store');
 const { signHs256, verifyHs256, sha256Hex, randomId } = require('./jwt');
@@ -8,10 +10,20 @@ const { signHs256, verifyHs256, sha256Hex, randomId } = require('./jwt');
 const ALLOWED_OPERATIONS = new Set([
   'read_prices',
   'read_stock',
+  'negotiate',
   'sign_precontract',
+  'request_return',
   'confirm_payment',
 ]);
-const ALLOWED_PROVIDERS = new Set(['sber_id', 'yandex_id', 'gosuslugi']);
+const ALLOWED_PROVIDERS = new Set(['sber_id', 'yandex_id', 'gosuslugi', 'oidc']);
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+const STATIC_FILES = {
+  '/': { file: 'index.html', type: 'text/html; charset=utf-8' },
+  '/index.html': { file: 'index.html', type: 'text/html; charset=utf-8' },
+  '/passport/confirm': { file: 'index.html', type: 'text/html; charset=utf-8' },
+  '/styles.css': { file: 'styles.css', type: 'text/css; charset=utf-8' },
+  '/app.js': { file: 'app.js', type: 'text/javascript; charset=utf-8' },
+};
 const EMAIL_TTL_MS = 30 * 60 * 1000;
 const DEFAULT_PASSPORT_TTL_SEC = 365 * 24 * 60 * 60;
 
@@ -38,6 +50,21 @@ function sendJson(res, status, body) {
     'Cache-Control': 'no-store',
   });
   res.end(payload);
+}
+
+function sendStatic(res, spec) {
+  const filePath = path.join(PUBLIC_DIR, spec.file);
+  fs.readFile(filePath, (err, data) => {
+    if (err) {
+      sendJson(res, 404, { error: 'not_found' });
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': spec.type,
+      'Cache-Control': 'no-store',
+    });
+    res.end(data);
+  });
 }
 
 function readBody(req) {
@@ -156,6 +183,19 @@ function createRegistryApp(options = {}) {
       return;
     }
 
+    if ((req.method === 'GET' || req.method === 'HEAD') && STATIC_FILES[pathname]) {
+      if (req.method === 'HEAD') {
+        res.writeHead(200, {
+          'Content-Type': STATIC_FILES[pathname].type,
+          'Cache-Control': 'no-store',
+        });
+        res.end();
+        return;
+      }
+      sendStatic(res, STATIC_FILES[pathname]);
+      return;
+    }
+
     if (req.method === 'POST' && pathname === '/v1/onboarding/email/start') {
       const body = await readBody(req);
       return startEmail(body, res);
@@ -191,6 +231,10 @@ function createRegistryApp(options = {}) {
         length: store.audit.list().length,
         entries: store.audit.list(),
       });
+    }
+    const publicAgentMatch = pathname.match(/^\/v1\/registry\/agents\/([^/]+)$/);
+    if (req.method === 'GET' && publicAgentMatch) {
+      return publicAgentCard(decodeURIComponent(publicAgentMatch[1]), res);
     }
 
     sendJson(res, 404, { error: 'not_found' });
@@ -625,6 +669,24 @@ function createRegistryApp(options = {}) {
     });
   }
 
+  function publicAgentCard(agentId, res) {
+    const state = store.getState();
+    const passport = Object.values(state.passports).find((item) => item.agent_id === agentId);
+    if (!passport) {
+      sendJson(res, 404, { error: 'not_found' });
+      return;
+    }
+    let status = passport.status;
+    if (status !== 'revoked' && (status === 'expired' || Date.parse(passport.expires_at) <= Date.now())) {
+      status = 'expired';
+    }
+    sendJson(res, 200, {
+      agent_id: passport.agent_id,
+      status,
+      issued_at: passport.issued_at,
+    });
+  }
+
   function markExpired(passportId) {
     const state = store.getState();
     const passport = state.passports[passportId];
@@ -782,4 +844,5 @@ module.exports = {
   createRegistryApp,
   startServer,
   ALLOWED_OPERATIONS,
+  ALLOWED_PROVIDERS,
 };

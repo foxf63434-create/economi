@@ -4,6 +4,9 @@ const http = require('http');
 const { URL } = require('url');
 const { ConnectorGateway } = require('./core/gateway');
 const { runDealerPriceEscalation } = require('./demo/dealer-price-escalation');
+const { loadEnv } = require('./core/env');
+
+loadEnv();
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -32,7 +35,8 @@ function createServer(gateway = new ConnectorGateway()) {
           status: 'ok',
           service: 'economi-stand',
           phase: '0',
-          adapter: 'moysklad-mock',
+          adapter: gateway.adapter.mode === 'live' ? 'moysklad-live' : 'moysklad-mock',
+          mode: gateway.adapter.mode,
           policy: gateway.policy.default,
           time: new Date().toISOString(),
         });
@@ -45,6 +49,8 @@ function createServer(gateway = new ConnectorGateway()) {
             search: url.searchParams.get('search') || undefined,
             sku: url.searchParams.get('sku') || undefined,
             id: url.searchParams.get('id') || undefined,
+            limit: url.searchParams.get('limit') || undefined,
+            offset: url.searchParams.get('offset') || undefined,
           },
           passport
         );
@@ -98,7 +104,12 @@ function createServer(gateway = new ConnectorGateway()) {
 
       sendJson(res, 404, { ok: false, error: 'not_found', path: url.pathname });
     } catch (err) {
-      sendJson(res, 500, { ok: false, error: 'internal_error', message: err.message });
+      sendJson(res, err.status || 500, {
+        ok: false,
+        error: err.name === 'MoySkladApiError' ? 'moysklad_api_error' : 'internal_error',
+        http_status: err.status || 500,
+        message: err.body || err.message,
+      });
     }
   });
 
@@ -111,7 +122,7 @@ function start() {
   const server = createServer(gateway);
   server.listen(PORT, HOST, () => {
     process.stdout.write(
-      `ECONOMI stand listening on http://${HOST}:${PORT} (mock MoySklad, default-deny)\n`
+      `ECONOMI stand listening on http://${HOST}:${PORT} (${gateway.adapter.mode} MoySklad, default-deny)\n`
     );
   });
   return server;

@@ -2,3 +2,6 @@ data/*.ndjson
 data/*.json
 !data/.gitkeep
 node_modules/
+.env
+.env.local
+*.env.local

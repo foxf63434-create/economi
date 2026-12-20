@@ -1,7 +1,7 @@
 # Локальный стенд ECONOMI — Фаза 0 PoC
 
 **Дата:** 20.12.2026  
-**Статус:** каркас локального стенда. Реальный МойСклад JSON API 1.2 не подключён: адаптер работает только на мок-данных.  
+**Статус:** локальный стенд с режимами `mock` и `live` для МойСклад JSON API 1.2. Реальные токены в репозиторий не записываются.  
 **Ветка:** `phase-0/local-stand`  
 **Основание:** [ECONOMI-002-FULL-STACK.md](../ECONOMI-002-FULL-STACK.md), слои 2–5.
 
@@ -15,13 +15,34 @@
 - каждый шаг пишется в append-only журнал с SHA-256 hash-chain;
 - запрос сопровождается цифровым паспортом агента.
 
-Стенд закрывает локальную проверку критерия первого технического результата: разрешённое чтение проходит, запрещённый запрос отклоняется, результат можно повторить без внешнего аккаунта МойСклад.
+Оффлайн-проверка идёт в режиме `mock`. Живой контур читает тестовый или рабочий аккаунт МойСклад по токену из `.env.local`.
 
 ## 2. Как поднять стенд
 
 Требования: Node.js ≥ 20. Для контейнерного запуска — Docker и Docker Compose.
 
-### 2.1. Docker
+### 2.1. Секреты и `.env.local`
+
+Скопируйте пример и подставьте токен только локально:
+
+```bash
+cp .env.example .env.local
+```
+
+Переменные:
+
+| Переменная | Смысл |
+|---|---|
+| `MOYSKLAD_MODE` | `live` или `mock`. Если не задана: `live` при наличии `MOYSKLAD_TOKEN`, иначе `mock` |
+| `MOYSKLAD_TOKEN` | Bearer-токен МойСклад. Не коммитить |
+| `MOYSKLAD_API_BASE` | `https://api.moysklad.ru/api/remap/1.2` |
+| `MOYSKLAD_RETAIL_PRICE_TYPE` | Точное имя розничного типа цены; иначе берётся розничная / первая цена из `salePrices` |
+| `MOYSKLAD_DEALER_PRICE_TYPE` | Имя дилерского или оптового типа цены |
+| `PRODUCT_ID` | UUID товара для live-демо; иначе берётся первый товар из `get_products({ limit: 5 })` |
+
+Загрузчик `src/core/env.js` читает `.env.local`, затем `.env`, и не перезаписывает уже заданные `process.env`. Файлы `.env`, `.env.local` и `*.env.local` указаны в `.gitignore`.
+
+### 2.2. Docker
 
 Из каталога `stand/`:
 
@@ -29,7 +50,7 @@
 docker compose up --build
 ```
 
-Сервер слушает `http://127.0.0.1:3000`. Журнал пишется в `stand/data/audit.ndjson`.
+Сервер слушает `http://127.0.0.1:3000`. Журнал пишется в `stand/data/audit.ndjson`. Если рядом лежит `.env.local`, Compose подхватывает его без записи токена в образ.
 
 Остановка:
 
@@ -37,23 +58,23 @@ docker compose up --build
 docker compose down
 ```
 
-### 2.2. Локально на Node.js
+### 2.3. Локально на Node.js
 
-Из каталога `stand/`:
+Оффлайн, без токена:
 
 ```bash
-node src/server.js
-# или
+MOYSKLAD_MODE=mock npm start
+MOYSKLAD_MODE=mock npm run demo
+```
+
+Живой API после заполнения `.env.local`:
+
+```bash
 npm start
+npm run demo
 ```
 
 Порт по умолчанию — `3000`. Его можно сменить переменной `PORT`.
-
-Демо-сценарий без HTTP-сервера:
-
-```bash
-npm run demo
-```
 
 Проверки:
 
@@ -65,10 +86,10 @@ npm test
 
 ```bash
 curl -s http://127.0.0.1:3000/health
-curl -s "http://127.0.0.1:3000/api/products"
-curl -s "http://127.0.0.1:3000/api/price?productId=11111111-aaaa-4aaa-8aaa-aaaaaaaaaaa1&price_type=retail"
-curl -s "http://127.0.0.1:3000/api/stock?productId=11111111-aaaa-4aaa-8aaa-aaaaaaaaaaa1&warehouseId=d4444444-4444-4444-8444-444444444444"
-curl -s "http://127.0.0.1:3000/api/price?productId=11111111-aaaa-4aaa-8aaa-aaaaaaaaaaa1&price_type=dealer"
+curl -s "http://127.0.0.1:3000/api/products?limit=5"
+curl -s "http://127.0.0.1:3000/api/price?productId=<uuid-или-prd_id>&price_type=retail"
+curl -s "http://127.0.0.1:3000/api/stock?productId=<uuid-или-prd_id>"
+curl -s "http://127.0.0.1:3000/api/price?productId=<uuid-или-prd_id>&price_type=dealer"
 curl -s -X POST http://127.0.0.1:3000/api/demo/run
 curl -s http://127.0.0.1:3000/api/audit
 ```
@@ -81,6 +102,7 @@ curl -s http://127.0.0.1:3000/api/audit
 stand/
   README.md                              этот документ
   package.json                           Node.js ≥ 20, скрипты start / demo / test
+  .env.example                           шаблон переменных МойСклад без секретов
   Dockerfile                             образ локального сервера
   docker-compose.yml                     запуск на порту 3000
   config/
@@ -90,8 +112,9 @@ stand/
     .gitkeep                             каталог журнала; audit.ndjson создаётся при работе
   src/
     server.js                            HTTP-сервер стенда
-    adapters/moysklad.js                 интерфейс адаптера МойСклад + мок
+    adapters/moysklad.js                 адаптер МойСклад: mock и live GET-клиент
     mocks/moysklad-data.js               товары, склады, розничные и дилерские цены
+    core/env.js                          загрузчик .env.local / .env
     core/policy.js                       проверка политики
     core/passport.js                     структура и проверка паспорта
     core/audit-log.js                    NDJSON-журнал с hash-chain
@@ -100,26 +123,30 @@ stand/
     core/units.js                        нормализация единиц в ОКЕИ
     demo/dealer-price-escalation.js      демо эскалации дилерской цены
   test/
-    stand.test.js                        проверки адаптера, политики, журнала и демо
+    stand.test.js                        mock, live HTTP-клиент, политика, журнал, демо
 ```
 
-Внешних npm-зависимостей нет: используются встроенные модули `http`, `crypto`, `fs`, `path`, `url`.
+Внешних npm-зависимостей нет: используются встроенные модули `http`, `crypto`, `fs`, `path`, `url` и нативный `fetch`.
 
 ## 4. Интерфейс адаптера МойСклад
 
-Файл: `src/adapters/moysklad.js`. Класс `MoySkladAdapter`. Режим по умолчанию — `mock`. Попытка включить `live` завершается ошибкой: реальный API на этом стенде не вызывается.
+Файл: `src/adapters/moysklad.js`. Класс `MoySkladAdapter`.
 
-| Метод | Будущий вызов МойСклад JSON API 1.2 | Что возвращает стенд |
+| Метод | Вызов МойСклад JSON API 1.2 | Что возвращает стенд |
 |---|---|---|
-| `get_products(filter)` | `GET /api/remap/1.2/entity/product` | список `Product` |
-| `get_price(productId, options)` | `GET /api/remap/1.2/entity/product/{id}` → `salePrices` | `Price`; `options.price_type`: `retail` или `dealer` |
-| `get_stock(productId, warehouseId)` | `GET /api/remap/1.2/report/stock/bystore` | `Stock` |
+| `get_products(filter)` | `GET /entity/product?limit=&offset=&expand=uom` | список `Product` |
+| `get_price(productId, { priceType })` | `GET /entity/product/{id}` → `salePrices` | `Price`; `retail` или `dealer` |
+| `get_stock(productId, warehouseId)` | `GET /report/stock/all` или `GET /report/stock/bystore` | `Stock` |
+
+Клиент отправляет только GET с заголовками `Authorization: Bearer …`, `Accept: application/json;charset=utf-8`, `Accept-Encoding: gzip`. Мутации закрыты safety-гейтом.
+
+Ошибки API (401, 403, 404, 429, 5xx) пробрасываются как `MoySkladApiError`: точный HTTP-статус и дословное тело ответа. Значение токена в текст ошибки и логи не попадает.
 
 Канонический формат — слой 2 ECONOMI-002:
 
 - `Product`: `id`, `sku`, `name.ru`, `unit` в ОКЕИ, `source.system = moysklad`;
 - `Price`: `amount` строкой с двумя знаками, `currency = RUB`, `price_type`;
-- `Stock`: `quantity`, `reserved`, `available`, `availability`.
+- `Stock`: `quantity`, `reserved` / `reserve`, `inTransit`, `available`, `availability`.
 
 Нормализация:
 
@@ -127,7 +154,7 @@ stand/
 - цены источника хранятся в копейках и делятся на 100;
 - валюта источника — ISO 4217 `RUB`.
 
-### Что замокировано
+### Режим mock
 
 В `src/mocks/moysklad-data.js` лежат ответы в форме МойСклад JSON API 1.2:
 
@@ -139,12 +166,19 @@ stand/
 
 Закупочная цена и поставщик есть в моке источника, но политика `hidden_always` не отдаёт их агенту.
 
-Демо-сценарий `src/demo/dealer-price-escalation.js`:
+### Демо-сценарий
 
-1. агент запросил розничную цену — получил `12990.00 RUB`;
-2. агент запросил остаток — получил доступное количество;
-3. агент запросил дилерскую цену — получил отказ `default-deny`;
-4. стенд создал заявку на подтверждение владельцу и записал все шаги в журнал.
+`src/demo/dealer-price-escalation.js`:
+
+1. в `live` читает `get_products({ limit: 5 })` и берёт первый товар или `PRODUCT_ID`;
+2. агент запрашивает розничную цену;
+3. агент запрашивает остаток;
+4. агент запрашивает дилерскую цену и получает отказ `default-deny`;
+5. стенд создаёт заявку `pending_owner` и пишет шаги в журнал.
+
+Если каталог пуст или API вернул ошибку, демо печатает дословный текст ответа и завершается с кодом `!= 0`.
+
+В mock-режиме розничная цена демо-товара — `12990.00 RUB`.
 
 ## 5. Политика, паспорт и журнал
 
@@ -156,23 +190,21 @@ HTTP-эндпоинты сервера:
 
 | Метод | Путь | Назначение |
 |---|---|---|
-| GET | `/health` | живость стенда |
+| GET | `/health` | живость стенда и текущий режим адаптера |
 | GET | `/api/products` | каталог |
 | GET | `/api/price` | цена; `price_type=dealer` даёт 403 и заявку владельцу |
 | GET | `/api/stock` | остаток |
 | GET/POST | `/api/demo/run` | прогон демо-сценария |
 | GET | `/api/audit` | журнал и проверка hash-chain |
 
-## 6. Что остаётся сделать вручную для реального МойСклад JSON API 1.2
+## 6. Что остаётся сделать вручную для живого аккаунта
 
-Стенд специально не ходит в боевой аккаунт. Для подключения живого источника нужно:
+Клиент чтения уже есть. Для проверки на реальном аккаунте нужно:
 
-1. Создать тестовый аккаунт МойСклад или получить токен владельца. Токен хранить только на стороне шлюза, не отдавать агенту.
-2. Реализовать HTTP-клиент к `https://api.moysklad.ru/api/remap/1.2` с заголовком авторизации и режимом `live` в `MoySkladAdapter`.
-3. Подключить чтение `GET /entity/product` с пагинацией `limit`/`offset` и фильтром `search`.
-4. Сопоставить фактические имена типов цен аккаунта (`salePrices[].priceType.name`) с `retail` / `dealer` / `purchase`. На стенде имена заданы моком: «Цена продажи», «Дилерская», «Закупочная».
-5. Подключить `GET /report/stock/bystore` или `GET /report/stock/all` и выбрать склад демо-аккаунта.
-6. Проверить единицы измерения аккаунта и дополнить справочник ОКЕИ, если встретятся нестандартные `uom.name`.
-7. Включить safety-гейт: запись документов МойСклад на стенде не реализована и должна оставаться закрытой.
-8. Прогнать контрактные тесты на обезличенных фикстурах живых ответов и повторить демо: розница разрешена, дилерская цена эскалируется.
-9. Зафиксировать версию API и дату проверки в отчёте PoC. Не выдавать мок-стенд за подключённый живой коннектор.
+1. Создать тестовый аккаунт МойСклад или получить токен владельца и записать его только в `.env.local`.
+2. Указать точные имена типов цен в `MOYSKLAD_RETAIL_PRICE_TYPE` и `MOYSKLAD_DEALER_PRICE_TYPE`, если они отличаются от «Цена продажи» / «Дилерская».
+3. При необходимости задать `PRODUCT_ID` и склад для демо.
+4. Проверить единицы измерения аккаунта и дополнить справочник ОКЕИ.
+5. Оставить запись документов закрытой safety-гейтом.
+6. Прогнать `npm run demo` на живых данных: розница разрешена, дилерская цена эскалируется.
+7. Зафиксировать версию API и дату проверки в отчёте PoC. Не коммитить токен и не выдавать mock-прогон за живое подключение.

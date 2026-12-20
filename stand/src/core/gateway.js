@@ -1,15 +1,22 @@
 'use strict';
 
 const crypto = require('crypto');
-const { MoySkladAdapter } = require('../adapters/moysklad');
+const { MoySkladAdapter, MoySkladApiError } = require('../adapters/moysklad');
 const { loadPolicy, evaluatePolicy, applyFieldPolicy } = require('./policy');
 const { loadDemoPassport, parsePassport, validatePassport } = require('./passport');
 const { AuditLog } = require('./audit-log');
+const { loadEnv } = require('./env');
 
 class ConnectorGateway {
   constructor(options = {}) {
+    loadEnv();
     this.policy = options.policy || loadPolicy(options.policyPath);
-    this.adapter = options.adapter || new MoySkladAdapter({ connectorId: this.policy.connector_id });
+    this.adapter =
+      options.adapter ||
+      new MoySkladAdapter({
+        connectorId: this.policy.connector_id,
+        mode: options.mode,
+      });
     this.audit = options.audit || new AuditLog({ connectorId: this.policy.connector_id, filePath: options.auditPath, memoryOnly: options.memoryOnly });
     this.demoPassport = options.demoPassport || loadDemoPassport(options.passportPath);
     this.escalations = [];
@@ -164,7 +171,34 @@ class ConnectorGateway {
       };
     }
 
-    const raw = await ctx.read();
+    let raw;
+    try {
+      raw = await ctx.read();
+    } catch (err) {
+      if (err instanceof MoySkladApiError) {
+        this.audit.append({
+          trace_id: traceId,
+          type: 'source.read',
+          actor,
+          payload: {
+            operation: ctx.operation,
+            found: false,
+            mode: this.adapter.mode,
+            http_status: err.status,
+          },
+        });
+        return {
+          ok: false,
+          status: err.status || 502,
+          trace_id: traceId,
+          error: 'moysklad_api_error',
+          http_status: err.status,
+          message: err.body,
+          policy: decision,
+        };
+      }
+      throw err;
+    }
     this.audit.append({
       trace_id: traceId,
       type: 'source.read',

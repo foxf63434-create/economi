@@ -45,6 +45,8 @@ rules:
         - location_id
         - quantity
         - reserved
+        - reserve
+        - inTransit
         - available
         - unit
         - availability

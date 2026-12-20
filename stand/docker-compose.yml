@@ -7,6 +7,10 @@ services:
     environment:
       PORT: "3000"
       HOST: "0.0.0.0"
+      MOYSKLAD_MODE: "${MOYSKLAD_MODE:-mock}"
+    env_file:
+      - path: .env.local
+        required: false
     volumes:
       - ./data:/app/data
     restart: unless-stopped

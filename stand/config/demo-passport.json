@@ -1,0 +1,46 @@
+{
+  "passport_version": "0.1",
+  "agent_id": "agt_stand_demo_001",
+  "agent": {
+    "name": "WarehouseBuyerDemo",
+    "developer_id": "dev_economi_stand",
+    "model_provider": "declared",
+    "public_keys": [
+      {
+        "kid": "k1",
+        "alg": "Ed25519",
+        "key": "stand-demo-public-key-not-for-production"
+      }
+    ],
+    "capabilities": ["get_products", "get_price", "get_stock"]
+  },
+  "operator": {
+    "operator_id": "op_stand_demo",
+    "type": "organization",
+    "verification": "kyb"
+  },
+  "principal": {
+    "principal_id": "prn_stand_demo",
+    "type": "organization",
+    "verification": "manual_kyc",
+    "delegation": {
+      "mandate_id": "mnd_stand_demo",
+      "scopes": ["get_products", "get_price", "get_stock"],
+      "limits": {
+        "max_amount": { "amount": "50000.00", "currency": "RUB" }
+      },
+      "valid_from": "2026-12-20T00:00:00+03:00",
+      "valid_to": "2027-12-20T00:00:00+03:00",
+      "signature": { "type": "Ed25519", "value": "stand-demo-mandate-signature" }
+    }
+  },
+  "trust": {
+    "level": "verified",
+    "reputation": { "completed": 0, "cancelled": 0, "disputes": 0 }
+  },
+  "status": "active",
+  "issued_by": "economi-registry",
+  "issued_at": "2026-12-20T09:00:00+03:00",
+  "expires_at": "2027-12-20T09:00:00+03:00",
+  "revocation_url": "https://stand.local/revocations/agt_stand_demo_001"
+}

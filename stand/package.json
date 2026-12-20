@@ -1,0 +1,15 @@
+{
+  "name": "economi-stand",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Локальный стенд ECONOMI Phase 0 PoC: мок-адаптер МойСклад, default-deny, паспорт агента, журнал",
+  "engines": {
+    "node": ">=20"
+  },
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "demo": "node src/demo/dealer-price-escalation.js",
+    "test": "node --test test/*.test.js"
+  }
+}

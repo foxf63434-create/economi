@@ -1,0 +1,74 @@
+# Политика локального стенда ECONOMI Phase 0.
+# Шаблон warehouse-retail-v1: каталог, розничная цена и остаток открыты
+# проверенному агенту. Дилерская и закупочная цены закрыты по умолчанию.
+
+policy_version: 1
+connector_id: cn_stand_moysklad_demo
+template: warehouse-retail-v1
+default: deny
+
+anonymous_public:
+  operations: []
+  fields: {}
+
+rules:
+  - agent_trust: verified
+    operations:
+      - get_products
+      - get_price
+      - get_stock
+    fields:
+      Product:
+        - id
+        - sku
+        - name
+        - description
+        - category
+        - brand
+        - unit
+        - pack
+        - attributes
+        - source
+        - version
+        - lang
+      Price:
+        - product_id
+        - amount
+        - currency
+        - vat_included
+        - vat_rate
+        - price_type
+        - min_qty
+        - visibility
+      Stock:
+        - product_id
+        - location_id
+        - quantity
+        - reserved
+        - available
+        - unit
+        - availability
+        - as_of
+    price_types_allowed:
+      - retail
+
+hidden_always:
+  - Price.purchase
+  - Price.dealer
+  - buyPrice
+  - supplier
+
+escalation:
+  price_type: dealer
+  require_human: true
+  action: owner.confirmation_requested
+  reason: dealer_price_requires_owner
+
+limits:
+  rate:
+    anonymous: 30/min
+    verified: 300/min
+
+mutations:
+  require_safety_gate: true
+  idempotency_key: required
